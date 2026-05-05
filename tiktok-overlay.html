@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Stream Overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* =============================================
+   🎮 SIRI STREAM OVERLAY — TikTok Live Studio
+   แก้ค่าใน CONFIG ZONE ด้านล่างได้เลย
+   ============================================= */
+
+/* ── CONFIG ZONE ─────────────────────────── */
+:root {
+  --streamer: "@siri.live";       /* ชื่อ TikTok */
+  --neon:    #fe2c55;             /* สี TikTok แดง */
+  --cyan:    #25f4ee;             /* สี TikTok ฟ้า */
+  --green:   #1db954;             /* สี Spotify */
+  --gold:    #ffd700;
+  --card:    rgba(12,12,12,0.88);
+  --border:  rgba(255,255,255,0.07);
+  --text:    #ffffff;
+  --muted:   #777;
+}
+/* ─────────────────────────────────────────── */
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 1920px; height: 1080px;
+  background: transparent;
+  overflow: hidden;
+  font-family: 'Noto Sans Thai', 'IBM Plex Mono', sans-serif;
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* ===== CHAT PANEL (ล่างซ้าย) ===== */
+#chat-panel {
+  position: fixed;
+  left: 24px; bottom: 24px;
+  width: 310px;
+}
+
+/* Follow Gate Banner */
+#follow-gate {
+  background: var(--card);
+  border: 1px solid var(--neon);
+  border-bottom: none;
+  border-radius: 14px 14px 0 0;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  backdrop-filter: blur(16px);
+}
+.gate-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--neon) 0%, #7700ff 100%);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.gate-name  { font-size: 13px; font-weight: 700; }
+.gate-sub   { font-size: 10px; color: var(--muted); margin-top: 1px; transition: color .4s; }
+.gate-sub.ok { color: var(--cyan); }
+#gate-icon  { font-size: 18px; margin-left: auto; transition: all .4s; }
+
+/* Chat Box */
+#chat-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 14px 14px;
+  height: 300px;
+  overflow: hidden;
+  backdrop-filter: blur(16px);
+  position: relative;
+}
+#chat-locked {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 6px; color: var(--muted); font-size: 12px;
+  transition: opacity .4s;
+}
+#chat-locked .lock { font-size: 28px; opacity: .4; }
+#chat-messages {
+  height: 100%; overflow-y: auto; padding: 10px;
+  display: flex; flex-direction: column; gap: 5px;
+  opacity: 0; transition: opacity .4s;
+}
+#chat-messages::-webkit-scrollbar { width: 3px; }
+#chat-messages::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+.msg { font-size: 12px; line-height: 1.5; animation: msgIn .25s ease; }
+@keyframes msgIn { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+.msg .u { font-weight: 700; margin-right: 3px; }
+.u.vip  { color: var(--gold); }
+.u.mod  { color: #5eff8b; }
+.u.hot  { color: var(--neon); }
+.u.fan  { color: var(--cyan); }
+.msg.tip-msg .u { color: var(--gold); }
+.msg.tip-msg { background: rgba(255,215,0,.07); border-radius: 6px; padding: 3px 6px; }
+
+/* Fade gradient top of chat */
+#chat-box::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 40px;
+  background: linear-gradient(to bottom, var(--card), transparent);
+  z-index: 1; pointer-events: none; border-radius: 0;
+}
+
+/* ===== SPOTIFY NOW PLAYING (บนขวา) ===== */
+#spotify-panel {
+  position: fixed;
+  top: 24px; right: 24px;
+  width: 270px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  backdrop-filter: blur(16px);
+}
+.sp-header { font-size: 9px; color: var(--green); letter-spacing: 2px; text-transform: uppercase; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
+.sp-logo { width: 14px; height: 14px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; font-size: 8px; }
+.sp-body { display: flex; align-items: center; gap: 10px; }
+.album-art {
+  width: 46px; height: 46px; border-radius: 8px; flex-shrink: 0;
+  background: linear-gradient(135deg, #1db954, #158040);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; position: relative; overflow: hidden;
+}
+.album-art::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, transparent 50%, rgba(0,0,0,.3));
+}
+.sp-info { flex: 1; min-width: 0; }
+.sp-title  { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-artist { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq { display: flex; align-items: flex-end; gap: 2px; height: 18px; margin-left: 6px; }
+.eq-bar { width: 3px; background: var(--green); border-radius: 1px; animation: eq .7s ease-in-out infinite; }
+.eq-bar:nth-child(1) { height: 6px;  animation-delay: 0s; }
+.eq-bar:nth-child(2) { height: 14px; animation-delay: .15s; }
+.eq-bar:nth-child(3) { height: 8px;  animation-delay: .3s; }
+.eq-bar:nth-child(4) { height: 12px; animation-delay: .45s; }
+@keyframes eq { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(.35)} }
+.sp-progress-track { height: 3px; background: #222; border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.sp-progress-fill  { height: 100%; background: var(--green); border-radius: 2px; width: 0%; transition: width .5s linear; }
+.sp-time { display: flex; justify-content: space-between; margin-top: 4px; font-size: 9px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+
+/* ===== TIP ALERT (กลางบน) ===== */
+#tip-alert {
+  position: fixed;
+  top: 24px; left: 50%; transform: translateX(-50%) translateY(-120px);
+  width: 380px;
+  background: var(--card);
+  border: 1px solid rgba(255,215,0,.3);
+  border-radius: 16px;
+  padding: 14px 20px;
+  backdrop-filter: blur(20px);
+  display: flex; align-items: center; gap: 14px;
+  transition: transform .5s cubic-bezier(.34,1.56,.64,1);
+  z-index: 100;
+}
+#tip-alert.show { transform: translateX(-50%) translateY(0); }
+.tip-icon { font-size: 36px; flex-shrink: 0; animation: spin 1s ease; }
+@keyframes spin { from{transform:rotate(-20deg) scale(0.5)} to{transform:rotate(0) scale(1)} }
+.tip-body {}
+.tip-from  { font-size: 11px; color: var(--muted); }
+.tip-name  { font-size: 16px; font-weight: 700; color: var(--gold); }
+.tip-amount{ font-size: 13px; color: var(--cyan); margin-top: 2px; }
+.tip-bar   { height: 3px; background: #222; border-radius: 2px; margin-top: 10px; }
+.tip-bar-fill { height: 100%; background: linear-gradient(90deg, var(--neon), var(--gold)); border-radius: 2px; animation: tipbar 4s linear forwards; }
+@keyframes tipbar { from{width:100%} to{width:0%} }
+
+/* ===== LIVE STATS (บนซ้าย) ===== */
+#live-stats {
+  position: fixed;
+  top: 24px; left: 24px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.stat-pill {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 14px;
+  font-size: 12px;
+  backdrop-filter: blur(16px);
+  display: flex; align-items: center; gap: 7px;
+}
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--neon); animation: pulse 1.2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+.stat-pill .label { color: var(--muted); font-size: 10px; }
+.stat-pill .val   { font-weight: 700; }
+
+/* ===== TIP TOTAL (ล่างขวา) ===== */
+#tip-total-panel {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 18px;
+  backdrop-filter: blur(16px);
+  text-align: right;
+}
+.tt-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+.tt-amount { font-size: 22px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; color: var(--gold); margin-top: 2px; }
+
+/* ===== SONG UPDATE TOAST ===== */
+#song-toast {
+  position: fixed;
+  bottom: 130px; right: 24px;
+  background: rgba(29,185,84,.15);
+  border: 1px solid rgba(29,185,84,.3);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 11px;
+  color: var(--green);
+  opacity: 0; transition: opacity .3s;
+  pointer-events: none;
+}
+#song-toast.show { opacity: 1; }
+
+/* ===== CONTROL PANEL (admin UI — กด F11 ซ่อน) ===== */
+#controls {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(5,5,5,.97);
+  border-top: 1px solid #222;
+  padding: 10px 20px;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  transition: transform .3s;
+  z-index: 999;
+}
+#controls.hidden { transform: translateY(100%); }
+#ctrl-toggle {
+  position: fixed; bottom: 52px; right: 14px;
+  background: #111; border: 1px solid #333; color: #888;
+  border-radius: 8px; padding: 4px 10px; font-size: 10px;
+  cursor: pointer; z-index: 1000; font-family: inherit;
+}
+.ctrl-section { display: flex; align-items: center; gap: 8px; }
+.ctrl-sep { width: 1px; height: 30px; background: #222; }
+.ctrl-label { font-size: 10px; color: #555; white-space: nowrap; }
+.c-btn {
+  background: #111; border: 1px solid #2a2a2a; color: #aaa;
+  border-radius: 8px; padding: 7px 12px; font-size: 11px;
+  cursor: pointer; font-family: inherit; white-space: nowrap; transition: all .2s;
+}
+.c-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.c-btn.danger:hover { border-color: var(--neon); color: var(--neon); }
+.c-input {
+  background: #111; border: 1px solid #2a2a2a; color: #eee;
+  border-radius: 8px; padding: 7px 10px; font-size: 11px;
+  font-family: inherit; outline: none; width: 180px;
+}
+.c-input:focus { border-color: var(--green); }
+</style>
+</head>
+<body>
+
+<!-- ===== LIVE STATS ===== -->
+<div id="live-stats">
+  <div class="stat-pill">
+    <div class="live-dot"></div>
+    <span class="label">LIVE</span>
+    <span class="val" id="stat-viewers">0</span>
+    <span class="label">คน</span>
+  </div>
+  <div class="stat-pill">
+    <span>❤️</span>
+    <span class="val" id="stat-likes">0</span>
+    <span class="label">ไลก์</span>
+  </div>
+</div>
+
+<!-- ===== SPOTIFY NOW PLAYING ===== -->
+<div id="spotify-panel">
+  <div class="sp-header"><div class="sp-logo">♪</div> Now Playing · Spotify</div>
+  <div class="sp-body">
+    <div class="album-art">🎵</div>
+    <div class="sp-info">
+      <div class="sp-title" id="sp-title">ยังไม่ได้เลือกเพลง</div>
+      <div class="sp-artist" id="sp-artist">อัพเดทเพลงด้านล่าง</div>
+    </div>
+    <div class="eq">
+      <div class="eq-bar"></div><div class="eq-bar"></div>
+      <div class="eq-bar"></div><div class="eq-bar"></div>
+    </div>
+  </div>
+  <div class="sp-progress-track"><div class="sp-progress-fill" id="sp-progress"></div></div>
+  <div class="sp-time"><span id="sp-cur">0:00</span><span id="sp-dur">3:30</span></div>
+</div>
+
+<!-- ===== TIP ALERT ===== -->
+<div id="tip-alert">
+  <div class="tip-icon" id="tip-icon">💎</div>
+  <div class="tip-body">
+    <div class="tip-from">ส่ง TipMe ให้คุณ!</div>
+    <div class="tip-name" id="ta-name">@ชื่อผู้ส่ง</div>
+    <div class="tip-amount" id="ta-amount">💎 50 เหรียญ (฿50)</div>
+  </div>
+  <div style="position:absolute;bottom:0;left:0;right:0;">
+    <div class="tip-bar"><div class="tip-bar-fill" id="ta-bar"></div></div>
+  </div>
+</div>
+
+<!-- ===== CHAT PANEL ===== -->
+<div id="chat-panel">
+  <div id="follow-gate">
+    <div class="gate-avatar">🎮</div>
+    <div>
+      <div class="gate-name" id="gate-name">@siri.live</div>
+      <div class="gate-sub" id="gate-sub">กดติดตามเพื่ออ่านแชท 🔒</div>
+    </div>
+    <div id="gate-icon">🔒</div>
+  </div>
+  <div id="chat-box">
+    <div id="chat-locked">
+      <div class="lock">🔒</div>
+      <div>ติดตาม <strong id="gate-name2">@siri.live</strong></div>
+      <div style="font-size:10px;margin-top:2px">เพื่อปลดล็อคแชทสด</div>
+    </div>
+    <div id="chat-messages"></div>
+  </div>
+</div>
+
+<!-- ===== TIP TOTAL ===== -->
+<div id="tip-total-panel">
+  <div class="tt-label">รับ Tip รวม</div>
+  <div class="tt-amount" id="tt-val">฿0</div>
+</div>
+
+<!-- ===== SONG TOAST ===== -->
+<div id="song-toast">✓ อัพเดทเพลงแล้ว!</div>
+
+<!-- ===== CONTROL PANEL (ซ่อน/แสดง ด้วยปุ่ม) ===== -->
+<button id="ctrl-toggle" onclick="toggleCtrl()">⚙ ควบคุม</button>
+<div id="controls">
+  <!-- ── Follow Gate ── -->
+  <div class="ctrl-section">
+    <span class="ctrl-label">FOLLOW GATE</span>
+    <button class="c-btn" onclick="setFollowed(true)">🔓 ปลดล็อค (มีคนติดตาม)</button>
+    <button class="c-btn danger" onclick="setFollowed(false)">🔒 ล็อค</button>
+  </div>
+  <div class="ctrl-sep"></div>
+  <!-- ── Spotify ── -->
+  <div class="ctrl-section">
+    <span class="ctrl-label">SPOTIFY</span>
+    <input class="c-input" id="sp-input" placeholder="ชื่อเพลง — ศิลปิน" />
+    <button class="c-btn" onclick="updateSong()">▶ เปลี่ยนเพลง</button>
+  </div>
+  <div class="ctrl-sep"></div>
+  <!-- ── TipMe ── -->
+  <div class="ctrl-section">
+    <span class="ctrl-label">TIP ME</span>
+    <input class="c-input" id="tip-name-in" placeholder="ชื่อผู้ส่ง" style="width:130px"/>
+    <select class="c-input" id="tip-amt-in" style="width:140px">
+      <option value="20,⭐,20 เหรียญ">⭐ ฿20</option>
+      <option value="50,💎,50 เหรียญ">💎 ฿50</option>
+      <option value="100,👑,100 เหรียญ">👑 ฿100</option>
+      <option value="200,🚀,200 เหรียญ">🚀 ฿200</option>
+      <option value="500,🔥,500 เหรียญ">🔥 ฿500</option>
+      <option value="1000,💸,1000 เหรียญ">💸 ฿1000</option>
+    </select>
+    <button class="c-btn" onclick="triggerTip()">💰 แสดง Tip Alert</button>
+  </div>
+  <div class="ctrl-sep"></div>
+  <!-- ── Chat ── -->
+  <div class="ctrl-section">
+    <span class="ctrl-label">CHAT</span>
+    <button class="c-btn" onclick="addFakeMsg()">💬 เพิ่มแชท</button>
+    <button class="c-btn" onclick="clearChat()">🗑 ล้างแชท</button>
+  </div>
+  <!-- ── Stats ── -->
+  <div class="ctrl-section">
+    <span class="ctrl-label">VIEWER</span>
+    <button class="c-btn" onclick="bumpViewers()">+👁</button>
+    <button class="c-btn" onclick="bumpLikes()">+❤️</button>
+  </div>
+</div>
+
+<script>
+/* ===================================================
+   STREAM OVERLAY CONTROLLER
+   =================================================== */
+
+// ── STATE ─────────────────────────────────────────
+const S = {
+  followed: false,
+  tipTotal: 0,
+  viewers: 1247,
+  likes: 8563,
+  songProgress: 0,
+  songDuration: 210,
+  songPlaying: false,
+  songTimer: null,
+  ctrlOpen: true,
+  streamerName: '@siri.live'
+};
+
+// ── INIT ──────────────────────────────────────────
+document.getElementById('gate-name').textContent  = S.streamerName;
+document.getElementById('gate-name2').textContent = S.streamerName;
+document.getElementById('stat-viewers').textContent = S.viewers.toLocaleString();
+document.getElementById('stat-likes').textContent   = S.likes.toLocaleString();
+
+// ── FOLLOW GATE ───────────────────────────────────
+function setFollowed(val) {
+  S.followed = val;
+  const locked  = document.getElementById('chat-locked');
+  const msgs    = document.getElementById('chat-messages');
+  const gateSub = document.getElementById('gate-sub');
+  const gateIcon= document.getElementById('gate-icon');
+  if (val) {
+    locked.style.opacity = '0';
+    setTimeout(() => locked.style.display = 'none', 400);
+    msgs.style.opacity = '1';
+    gateSub.textContent = 'กำลังติดตาม · ดูแชทได้แล้ว ✓';
+    gateSub.classList.add('ok');
+    gateIcon.textContent = '✅';
+    addMsg('ระบบ', 'ยินดีต้อนรับ! ติดตามแล้ว 🎉', 'fan');
+  } else {
+    locked.style.display = 'flex';
+    setTimeout(() => locked.style.opacity = '1', 10);
+    msgs.style.opacity = '0';
+    gateSub.textContent = 'กดติดตามเพื่ออ่านแชท 🔒';
+    gateSub.classList.remove('ok');
+    gateIcon.textContent = '🔒';
+  }
+}
+
+// ── CHAT ──────────────────────────────────────────
+function addMsg(name, text, role = '') {
+  if (!S.followed && role !== 'system') return;
+  const box = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'msg' + (role === 'tip' ? ' tip-msg' : '');
+  div.innerHTML = `<span class="u ${role}">${name}</span>${text}`;
+  box.appendChild(div);
+  if (box.children.length > 40) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+const FAKE_NAMES = ['น้องมิน','JayJay','ฟ้า❤','Kawaii_TH','มอส99','ลินน์','โอ้','ไอซ์','พล.สตรีม','ยิ้ม','เบ็น'];
+const FAKE_MSGS  = ['เล่นเก่งมากเลย! 🔥','สู้ๆ นะคะ','ไปต่อเลย!','กดติดตามแล้วค่า','POG POG POG','wwww 555','ขอเพลงด้วยนะ~','เยี่ยมไปเลย!','หน้าจอหล่อมาก','combo!!! ✨','ชอบมากเลยค่า'];
+const FAKE_ROLES = ['vip','mod','hot','fan','','','fan'];
+function addFakeMsg() {
+  const n = FAKE_NAMES[Math.floor(Math.random()*FAKE_NAMES.length)];
+  const m = FAKE_MSGS [Math.floor(Math.random()*FAKE_MSGS.length)];
+  const r = FAKE_ROLES[Math.floor(Math.random()*FAKE_ROLES.length)];
+  addMsg(n, m, r);
+}
+function clearChat() {
+  document.getElementById('chat-messages').innerHTML = '';
+}
+
+// ── SPOTIFY ──────────────────────────────────────
+function updateSong() {
+  const val = document.getElementById('sp-input').value.trim();
+  if (!val) return;
+  const parts = val.split('—').map(s => s.trim());
+  const title  = parts[0] || val;
+  const artist = parts[1] || 'Unknown Artist';
+  document.getElementById('sp-title').textContent  = title;
+  document.getElementById('sp-artist').textContent = artist;
+  document.getElementById('sp-input').value = '';
+  S.songProgress = 0;
+  S.songDuration = Math.floor(Math.random()*60)+180; // 3-4 min
+  clearInterval(S.songTimer);
+  S.songTimer = setInterval(tickSong, 1000);
+  showToast('✓ กำลังเล่น: ' + title);
+  if (S.followed) addMsg('🎵 เพลง', title + ' — ' + artist, 'fan');
+}
+
+function tickSong() {
+  S.songProgress++;
+  if (S.songProgress >= S.songDuration) { S.songProgress = 0; }
+  const pct = (S.songProgress / S.songDuration * 100).toFixed(1);
+  document.getElementById('sp-progress').style.width = pct + '%';
+  document.getElementById('sp-cur').textContent = fmtTime(S.songProgress);
+  document.getElementById('sp-dur').textContent = fmtTime(S.songDuration);
+}
+function fmtTime(s) { return Math.floor(s/60)+':'+(s%60).toString().padStart(2,'0'); }
+
+function showToast(msg) {
+  const t = document.getElementById('song-toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── TIP ALERT ────────────────────────────────────
+let tipTimer = null;
+function triggerTip() {
+  const nameIn = document.getElementById('tip-name-in').value.trim() || '@ผู้ชมไม่ระบุชื่อ';
+  const val    = document.getElementById('tip-amt-in').value.split(',');
+  const baht   = parseInt(val[0]);
+  const emoji  = val[1];
+  const label  = val[2];
+
+  document.getElementById('tip-icon').textContent    = emoji;
+  document.getElementById('ta-name').textContent     = '@' + nameIn.replace('@','');
+  document.getElementById('ta-amount').textContent   = emoji + ' ' + label + ' (฿' + baht + ')';
+  document.getElementById('tip-name-in').value = '';
+
+  S.tipTotal += baht;
+  document.getElementById('tt-val').textContent = '฿' + S.tipTotal.toLocaleString();
+
+  // Show alert
+  const alert = document.getElementById('tip-alert');
+  alert.classList.add('show');
+
+  // Reset bar animation
+  const bar = document.getElementById('ta-bar');
+  bar.style.animation = 'none';
+  bar.offsetHeight; // reflow
+  bar.style.animation = 'tipbar 4s linear forwards';
+
+  if (tipTimer) clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => alert.classList.remove('show'), 4500);
+
+  // Post to chat
+  if (S.followed) {
+    addMsg('💰 TipMe', `@${nameIn.replace('@','')} ส่ง ${emoji} (฿${baht}) — ขอบคุณมาก! 🙏`, 'tip');
+  }
+}
+
+// ── STATS ────────────────────────────────────────
+function bumpViewers() {
+  S.viewers += Math.floor(Math.random()*30)+5;
+  document.getElementById('stat-viewers').textContent = S.viewers.toLocaleString();
+}
+function bumpLikes() {
+  S.likes += Math.floor(Math.random()*100)+20;
+  document.getElementById('stat-likes').textContent = S.likes.toLocaleString();
+}
+
+// ── CONTROL PANEL ────────────────────────────────
+function toggleCtrl() {
+  S.ctrlOpen = !S.ctrlOpen;
+  document.getElementById('controls').classList.toggle('hidden', !S.ctrlOpen);
+  document.getElementById('ctrl-toggle').textContent = S.ctrlOpen ? '⚙ ซ่อน' : '⚙ ควบคุม';
+}
+
+// ── KEYBOARD SHORTCUTS ────────────────────────────
+// F2 = ปลดล็อค/ล็อค follow gate
+// F3 = เพิ่มแชทสุ่ม
+// F4 = ซ่อน/แสดง controls
+document.addEventListener('keydown', e => {
+  if (e.key === 'F2') setFollowed(!S.followed);
+  if (e.key === 'F3') addFakeMsg();
+  if (e.key === 'F4') toggleCtrl();
+});
+
+// ── AUTO VIEWERS DRIFT ────────────────────────────
+setInterval(() => {
+  const delta = Math.floor(Math.random()*6)-2;
+  S.viewers = Math.max(1, S.viewers + delta);
+  document.getElementById('stat-viewers').textContent = S.viewers.toLocaleString();
+}, 5000);
+
+// Enter key ใน song input
+document.getElementById('sp-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') updateSong();
+});
+</script>
+</body>
+</html>
